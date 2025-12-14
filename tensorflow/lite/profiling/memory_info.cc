@@ -15,9 +15,13 @@ limitations under the License.
 #include "tensorflow/lite/profiling/memory_info.h"
 
 #ifdef __linux__
-#include <malloc.h>
 #include <sys/resource.h>
 #include <sys/time.h>
+// mallinfo is only available in glibc, not in musl libc
+#if defined(__GLIBC__) && !defined(TFLITE_DISABLE_MEMORY_INFO)
+#include <malloc.h>
+#define TFLITE_HAS_MALLINFO 1
+#endif
 #endif
 
 namespace tflite {
@@ -40,9 +44,11 @@ MemoryUsage GetMemoryUsage() {
   if (getrusage(RUSAGE_SELF, &res) == 0) {
     result.max_rss_kb = res.ru_maxrss;
   }
+#ifdef TFLITE_HAS_MALLINFO
   const auto mem = mallinfo();
   result.total_allocated_bytes = mem.arena;
   result.in_use_allocated_bytes = mem.uordblks;
+#endif
 #endif
   return result;
 }
